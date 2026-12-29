@@ -5,16 +5,12 @@ import { useSyncExternalStore } from "react";
 const preferenceEvent = "twiller-notification-preference";
 const preferenceKey = (userId: string) => `twiller:notifications:${userId}`;
 
-export function notificationsSupported() {
-  return typeof window !== "undefined" && "Notification" in window && window.isSecureContext;
-}
-
 export function matchesNotificationKeyword(content: string) {
   return /cricket|science/i.test(content);
 }
 
 export function notificationsEnabled(userId: string) {
-  if (!userId || !notificationsSupported() || Notification.permission !== "granted") return false;
+  if (!userId || typeof window === "undefined") return false;
   try {
     return localStorage.getItem(preferenceKey(userId)) === "true";
   } catch {
@@ -49,22 +45,7 @@ export function useNotificationPreference(userId: string) {
   return useSyncExternalStore(subscribe, () => notificationsEnabled(userId), () => false);
 }
 
-export async function showTweetNotification(userId: string, id: string, content: string) {
-  if (!notificationsEnabled(userId)) return;
-  const options = { body: content, tag: `twiller-tweet-${id}` };
-  try {
-    new Notification("New Tweet", options);
-  } catch {
-    if (!("serviceWorker" in navigator)) return;
-    const registration = await navigator.serviceWorker.register("/notification-sw.js");
-    await navigator.serviceWorker.ready;
-    if (notificationsEnabled(userId)) {
-      await registration.showNotification("New Tweet", options);
-    }
-  }
-}
-
-// Coordinate tabs so a single tweet produces at most one popup per account.
+// Coordinate tabs so a single tweet produces at most one in-app popup per account.
 const memorySeen = new Set<string>();
 export async function notifyTweet(userId: string, id: string, content: string) {
   if (!notificationsEnabled(userId) || !matchesNotificationKeyword(content)) return false;
@@ -89,8 +70,5 @@ export async function notifyTweet(userId: string, id: string, content: string) {
     ? await navigator.locks.request(`twiller-notifications-${userId}`, claim)
     : claim();
   if (!claimed || !notificationsEnabled(userId)) return false;
-  void showTweetNotification(userId, id, content).catch(() => {
-    // The in-app notification can still be displayed if native delivery fails.
-  });
   return true;
 }

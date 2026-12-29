@@ -31,19 +31,18 @@ function setup() {
 
 test("matches case-insensitive keywords and respects account preferences", async () => {
   const { api, popups, Notification } = setup();
-  await api.notifyTweet("one", "1", "Cricket news");
+  assert.equal(await api.notifyTweet("one", "1", "Cricket news"), false);
   assert.equal(popups.length, 0);
   api.setNotificationsEnabled("one", true);
   await api.notifyTweet("two", "1", "Cricket news");
   await api.notifyTweet("one", "2", "Other news");
-  await api.notifyTweet("one", "3", "SCIENCE news with full content");
-  await api.notifyTweet("one", "3", "SCIENCE news with full content");
-  assert.equal(popups.length, 1);
-  assert.equal(popups[0].body, "SCIENCE news with full content");
+  assert.equal(await api.notifyTweet("one", "3", "SCIENCE news with full content"), true);
+  assert.equal(await api.notifyTweet("one", "3", "SCIENCE news with full content"), false);
+  assert.equal(popups.length, 0);
   api.setNotificationsEnabled("one", false);
   await api.notifyTweet("one", "4", "Cricket news");
   api.setNotificationsEnabled("one", true);
   Notification.permission = "denied";
-  await api.notifyTweet("one", "5", "Science news");
-  assert.equal(popups.length, 1);
+  assert.equal(await api.notifyTweet("one", "5", "Science news"), true);
+  assert.equal(popups.length, 0);
 });
