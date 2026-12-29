@@ -23,6 +23,7 @@ import LanguageSwitcher from "./LanguageSwitcher";
 import { useLanguage } from "@/context/LanguageContext";
 import { on } from "events";
 import ProfileLoginHistory from "./ProfileLoginHistory";
+import NotificationToggle from "./NotificationToggle";
 import {User,Clock} from "lucide-react"
 
 
@@ -121,7 +122,6 @@ export default function ProfilePage() {
   console.log("USER ID:", user?._id);
   
 
-  if (!user) return null;
   const [tweets, setTweets] = useState<any>([]);
   const [loading, setloading] = useState(false);
   const [avatar, setAvatar] = useState(user?.avatar || "");
@@ -140,40 +140,10 @@ export default function ProfilePage() {
     fetchTweets();
   }, []);
 
+  if (!user) return null;
+
   // Filter tweets by current user
   const userTweets = tweets.filter((tweet: any) => tweet.author._id === user._id);
-  const [NotificationsEnabled, setNotificationEnabled] = useState(false)
-
-  useEffect(()=>
-  {
-    const NotificationPreference =localStorage.getItem("NotificationsEnabled");
-    console.log("Notification Preference",NotificationPreference);
-    setNotificationEnabled(NotificationPreference === "true");
-  },[]);
-
-
-
-  const handleNotificationToggle = async () =>{
-   
-    if(NotificationsEnabled)
-    {
-      setNotificationEnabled(false);
-      localStorage.setItem("NotificationsEnabled", "false");
-      console.log("Notification OFF",localStorage.getItem("NotificationsEnabled"));
-    }
-    else
-    {
-      const permission = await Notification.requestPermission();
-      
-      if(permission === "granted")
-      {
-        setNotificationEnabled(true);
-        localStorage.setItem("NotificationsEnabled", "true");
-        console.log("Notification ON",localStorage.getItem("NotificationsEnabled"));
-      }
-    }
- };
-
  const handleImageChange =(e:React.ChangeEvent<HTMLInputElement>) =>{
   const file = e.target.files?.[0];
 
@@ -316,19 +286,7 @@ return (
       </div>
     
     { /* Notifications */ }  
-     <div>
-        <h3 className="font-semibold">{t("notifications")|| "Notifications"}</h3>
-        <p className="text-sm text-gray-500">
-              {t("tweetNotifications")|| "Get notifications for cricket and science tweets"}
-        </p>
-     </div>
-
-     <button
-        onClick={handleNotificationToggle}
-        className="px-4 py-2 rounded-lg bg-blue-500 text-white"
-    >
-      {NotificationsEnabled ? t("on")|| "ON" : t("off")||"OFF"}
-     </button>
+     <NotificationToggle userId={user._id} />
      </div>
 
      

@@ -48,6 +48,7 @@ interface AuthContextType {
   logout: () => void;
   isLoading: boolean;
   googleSignIn: () => void;
+  completePendingLogin: () => void;
 }
 
 
@@ -186,6 +187,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   };
 
   const logout = async () => {
+    otpPendingRef.current = false;
     setUser(null);
     await signOut(auth);
     localStorage.removeItem("twitter-user");
@@ -333,6 +335,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       }
     }
     catch (error: any) {
+      otpPendingRef.current = false;
       console.error("Google Sign-In Error:", error);
       alert(error.response?.data?.message || error.message || "Login failed");
     } finally {
@@ -432,6 +435,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         logout,
         isLoading,
         googleSignIn,
+        completePendingLogin: () => { otpPendingRef.current = false; },
       }}
     >
       {children}

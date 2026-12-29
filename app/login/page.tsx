@@ -13,7 +13,7 @@ export default function LoginPage() {
   const [showLoginOTP, setShowLoginOTP] = useState(false);
   const [isVerifying, setIsVerifying] = useState(false);
   const router = useRouter();
-  const { setUser } = useAuth();
+  const { setUser, completePendingLogin } = useAuth();
 
 
   const handleOtpSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -68,6 +68,7 @@ export default function LoginPage() {
       }
 
       setUser(userData);
+      completePendingLogin();
       localStorage.setItem("twitter-user", JSON.stringify(userData));
       localStorage.setItem("isLoggedIn", "true");
 
