@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Bell, X } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { notifyTweet, useNotificationPreference } from "@/lib/notifications";
-import { refreshFeed } from "@/lib/feedEvents";
+import { openTweet, refreshFeed } from "@/lib/feedEvents";
 import styles from "./NotificationListener.module.css";
 
 type TweetNotice = { id: string; content: string };
@@ -25,10 +25,12 @@ function Notice({ notice, dismiss }: { notice: TweetNotice; dismiss: () => void 
         if (!event.currentTarget.contains(event.relatedTarget)) setPaused(false);
       }}>
       <span className={styles.icon} aria-hidden="true"><Bell size={18} /></span>
-      <div className={styles.content}>
+      <button type="button" className={styles.content} onClick={() => openTweet(notice.id)}
+        aria-label={`View tweet: ${notice.content}`}>
         <strong>New Tweet</strong>
-        <p>{notice.content}</p>
-      </div>
+        <span className={styles.body}>{notice.content}</span>
+        <span className={styles.viewLink}>View tweet</span>
+      </button>
       <button type="button" className={styles.close} onClick={dismiss} aria-label="Dismiss notification">
         <X size={16} />
       </button>

@@ -22,7 +22,7 @@ export default function TweetCard({ tweet }: any) {
       const res = await axiosInstance.post(`/like/${tweetId}`, {
         userId: user?._id,
       });
-      settweetstate(res.data);
+      settweetstate((previous: any) => ({ ...previous, ...res.data, author: previous.author }));
     } catch (error) {
       console.log(error);
     }
@@ -33,12 +33,13 @@ export default function TweetCard({ tweet }: any) {
       const res = await axiosInstance.post(`/retweet/${tweetId}`, {
         userId: user?._id,
       });
-      settweetstate(res.data);
+      settweetstate((previous: any) => ({ ...previous, ...res.data, author: previous.author }));
     } catch (error) {
       console.log(error);
     }
   };
-  const formatNumber = (num: number) => {
+  const formatNumber = (value: number | undefined) => {
+    const num = typeof value === "number" && Number.isFinite(value) ? value : 0;
     if (num >= 1000000) {
       return (num / 1000000).toFixed(1) + "M";
     }
@@ -49,24 +50,27 @@ export default function TweetCard({ tweet }: any) {
   };
   const isLiked = tweetstate.likedBy?.includes(user?._id);
   const isRetweet = tweetstate.retweetedBy?.includes(user?._id);
+  const author = tweetstate.author && typeof tweetstate.author === "object"
+    ? tweetstate.author
+    : { displayName: "Unknown user", username: "unknown", avatar: "", verified: false };
   return (
     <Card className="bg-black border-gray-800 border-x-0 border-t-0 rounded-none hover:bg-gray-950/50 transition-colors cursor-pointer">
       <CardContent className="p-4">
         <div className="flex space-x-3">
           <Avatar className="h-12 w-12">
             <AvatarImage
-              src={tweetstate.author.avatar}
-              alt={tweetstate.author.displayName}
+              src={author.avatar}
+              alt={author.displayName}
             />
-            <AvatarFallback>{tweetstate.author.displayName}</AvatarFallback>
+            <AvatarFallback>{author.displayName}</AvatarFallback>
           </Avatar>
 
           <div className="flex-1 min-w-0">
             <div className="flex items-center space-x-2 mb-2">
               <span className="font-bold text-white">
-                {tweetstate.author.displayName}
+                {author.displayName}
               </span>
-              {tweetstate.author.verified && (
+              {author.verified && (
                 <div className="bg-blue-500 rounded-full p-0.5">
                   <svg
                     className="h-4 w-4 text-white fill-current"
@@ -77,7 +81,7 @@ export default function TweetCard({ tweet }: any) {
                 </div>
               )}
               <span className="text-gray-500">
-                @{tweetstate.author.username}
+                @{author.username}
               </span>
               <span className="text-gray-500">·</span>
               <span className="text-gray-500">

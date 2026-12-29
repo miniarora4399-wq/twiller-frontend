@@ -37,15 +37,29 @@
   flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
+  text-align: left;
+  cursor: pointer;
 }
 
-.content p {
+.body {
+  display: block;
   margin: 0.2rem 0 0;
   max-height: 12rem;
   overflow: auto;
   white-space: pre-wrap;
   font-size: 0.9rem;
   color: #dbeafe;
+}
+
+.viewLink {
+  display: block;
+  margin-top: 0.35rem;
+  color: #93c5fd;
+  font-size: 0.8rem;
+}
+
+.content:hover .viewLink, .content:focus-visible .viewLink {
+  text-decoration: underline;
 }
 
 .close {
