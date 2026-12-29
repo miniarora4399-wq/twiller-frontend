@@ -17,6 +17,13 @@ export default function Landing() {
   const [authMode, setAuthMode] = useState<"login" | "signup">("signup");
   const { user, logout, googleSignIn } = useAuth();
   const [audioID, setAudioID] = useState<string | null>(null);
+  const [postedTweets, setPostedTweets] = useState<any[]>([]);
+  useEffect(() => {
+    setPostedTweets([]);
+  }, [user?._id]);
+  const addPostedTweet = (tweet: any) => {
+    setPostedTweets(previous => [tweet, ...previous.filter(item => item._id !== tweet._id)]);
+  };
 
   
 
@@ -29,11 +36,11 @@ export default function Landing() {
     return (
     <>
 
-    <TweetComposer audioID={audioID} onAudioRemoved={() => setAudioID(null)} />
+    <TweetComposer audioID={audioID} onAudioRemoved={() => setAudioID(null)} onTweetPosted={addPostedTweet} />
     {React.createElement(AudioTweet as any, {
       onAudiouploaded: (ID: string) => setAudioID(ID),
     })}
-    <Feed/>
+    <Feed postedTweets={postedTweets} onTweetPosted={addPostedTweet} />
     
     </>
     

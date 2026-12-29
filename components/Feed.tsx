@@ -86,7 +86,10 @@ const tweets: Tweet[] = [
       "https://images.pexels.com/photos/196645/pexels-photo-196645.jpeg?auto=compress&cs=tinysrgb&w=800",
   },
 ];
-const Feed = () => {
+const Feed = ({ postedTweets, onTweetPosted }: {
+  postedTweets: any[];
+  onTweetPosted: (tweet: any) => void;
+}) => {
   const [tweets, setTweets] = useState<any>([]);
   const [loading, setloading] = useState(false);
   const { t } = useLanguage();
@@ -104,9 +107,10 @@ const Feed = () => {
   useEffect(() => {
     fetchTweets();
   }, []);
-  const handlenewtweet = (newtweet: any) => {
-    setTweets((prev: any) => [newtweet, ...prev]);
-  };
+  const visibleTweets = [
+    ...postedTweets,
+    ...tweets.filter((tweet: any) => !postedTweets.some(posted => posted._id === tweet._id)),
+  ];
 
   return (
     <div className="min-h-screen">
@@ -132,9 +136,9 @@ const Feed = () => {
           </TabsList>
         </Tabs>
       </div>
-      <TweetComposer onTweetPosted={handlenewtweet}/>
+      <TweetComposer onTweetPosted={onTweetPosted}/>
       <div className="divide-y divide-gray-800">
-        {loading ? (
+        {loading && visibleTweets.length === 0 ? (
           <Card className="bg-black border-none">
             <CardContent className="py-12 text-center">
               <div className="text-gray-400 mb-4">
@@ -144,9 +148,9 @@ const Feed = () => {
             </CardContent>
           </Card>
         ) : (
-          tweets.map((tweet: any) => <TweetCard key={tweet._id} tweet={tweet} />)
+          visibleTweets.map((tweet: any) => <TweetCard key={tweet._id} tweet={tweet} />)
         )}
-        {tweets.map(
+        {visibleTweets.map(
           (tweet: any) =>
             tweet.audioUrl && (
               <div key={`audio-${tweet._id}`} className="mt-3 rounded-lg border p-3">

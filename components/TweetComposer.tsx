@@ -28,6 +28,16 @@ const TweetComposer = ({ onTweetPosted, audioID, onAudioRemoved }: TweetComposer
   const [audioUrl, setAudioUrl] = useState("");
   const { t } = useLanguage();
 
+  const reportPostedTweet = (tweet: any) => {
+    if (!user || !tweet?._id) return;
+    onTweetPosted?.({
+      ...tweet,
+      author: typeof tweet.author === "object" && tweet.author
+        ? tweet.author
+        : { _id: user._id, username: user.username, displayName: user.displayName, avatar: user.avatar },
+    });
+  };
+
   
   const handleSubmit = async (e: any) => {
     e.preventDefault();
@@ -47,7 +57,7 @@ const TweetComposer = ({ onTweetPosted, audioID, onAudioRemoved }: TweetComposer
       console.log("TWEET DATA:", tweetdata);
 
       const res = await axiosInstance.post('/post',tweetdata)
-      //onTweetPosted(res.data)
+      reportPostedTweet(res.data);
       setContent("")
       setimageurl("")
     } catch (error) {
@@ -120,9 +130,7 @@ const TweetComposer = ({ onTweetPosted, audioID, onAudioRemoved }: TweetComposer
       setContent("");
       localStorage.removeItem("uploadedAudio");
       setUploadedAudio(null);
-      if (onTweetPosted) {
-        onTweetPosted(res.data);
-      }
+      reportPostedTweet(res.data);
     }
     catch(error)
     {
