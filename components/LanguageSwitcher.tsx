@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useLanguage } from "@/context/LanguageContext";
+import { useAuth } from "@/context/AuthContext";
 
 
 
@@ -21,6 +22,7 @@ const isLanguageCode = (value: string): value is LanguageCode =>
 
 export default function LanguageSwitcher() {
     const { language, setLanguage } = useLanguage();
+    const { user } = useAuth();
 
     const [selected, setSelected] = useState<LanguageCode>(language);
     const [otp, setOtp] = useState("");
@@ -31,13 +33,17 @@ export default function LanguageSwitcher() {
     
     
 
-    const API = process.env.NEXT_PUBLIC_BACKEND_URL;
+    const API = "/api/backend";
 
     useEffect(() => {
         setSelected(language);
     }, [language]);
 
     async function sendOTP() {
+        if (!user?.email) {
+            setMessage("Please sign in before requesting an OTP.");
+            return;
+        }
         console.log("SEND OTP BUTTON CLICKED");
 
         setLoading(true);
@@ -52,7 +58,7 @@ export default function LanguageSwitcher() {
                     headers: {
                         "Content-Type": "application/json",
                     },
-                    body: JSON.stringify({ email:"miniarora4399@gmail.com",language: selected }),
+                    body: JSON.stringify({ email: user.email, language: selected }),
                 });
 
                 console.log("AFTER FETCH:", response.status);
@@ -77,6 +83,10 @@ export default function LanguageSwitcher() {
     }
 
     async function verifyOTP() {
+        if (!user?.email) {
+            setMessage("Please sign in before verifying an OTP.");
+            return;
+        }
         setLoading(true);
         setMessage("");
         
@@ -91,7 +101,7 @@ export default function LanguageSwitcher() {
                     "Content-Type": "application/json",
                 },
                 body: JSON.stringify({
-                    email: "miniarora4399@gmail.com",
+                    email: user.email,
                     language: selected,
                     otp,
                 }),
@@ -101,13 +111,7 @@ export default function LanguageSwitcher() {
             console.log("Response status:", response.status);
             console.log("Response data:", JSON.stringify(data, null, 2));
 
-            if (!response.ok || !data.success) {
-                localStorage.setItem("language",selected);
-                alert("Language changed successfully!");
-                window.location.reload();
-                
-            }
-            else{
+            if (!response.ok || data.language !== selected) {
                 throw new Error(data.message || "OTP verification failed");
             }
 

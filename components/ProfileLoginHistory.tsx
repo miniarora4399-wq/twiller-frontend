@@ -34,7 +34,7 @@ export default function ProfileLoginHistory({userId} : Props){
                 setError("");
 
                 const response = await fetch(
-                    `${process.env.NEXT_PUBLIC_BACKEND_URL}/login-history/${userId}`,
+                    `/api/backend/login-history/${encodeURIComponent(userId)}`,
                     { signal: controller.signal, credentials: "include" }
                 );
 
