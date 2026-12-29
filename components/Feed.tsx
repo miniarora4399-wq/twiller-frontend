@@ -3,9 +3,9 @@ import { Tabs, TabsList, TabsTrigger } from "./ui/tabs";
 import { Card, CardContent } from "./ui/card";
 import LoadingSpinner from "./loading-spinner";
 import TweetCard from "./TweetCard";
-import TweetComposer from "./TweetComposer";
 import axiosInstance from "@/lib/axiosInstance";
 import { useLanguage } from "@/context/LanguageContext";
+import { FEED_UPDATED } from "@/lib/feedEvents";
 
 interface Tweet {
   id: string;
@@ -90,23 +90,57 @@ const Feed = () => {
   const [tweets, setTweets] = useState<any>([]);
   const [loading, setloading] = useState(false);
   const { t } = useLanguage();
-  const fetchTweets = async () => {
-    try {
-      setloading(true);
-      const res = await axiosInstance.get("/post");
-      setTweets(res.data);
-    } catch (error) {
-      console.error(error);
-    } finally {
-      setloading(false);
-    }
-  };
   useEffect(() => {
-    fetchTweets();
+    let active = true;
+    let inFlight = false;
+    let pending = false;
+    let loaded = false;
+    const controller = new AbortController();
+    const fetchTweets = async () => {
+      if (!active) return;
+      if (inFlight) {
+        pending = true;
+        return;
+      }
+      inFlight = true;
+      if (!loaded) setloading(true);
+      try {
+        const res = await axiosInstance.get("/post", { signal: controller.signal });
+        if (active && Array.isArray(res.data)) {
+          setTweets(res.data);
+          loaded = true;
+        }
+      } catch (error) {
+        if (active) console.error("Unable to refresh feed", error);
+      } finally {
+        inFlight = false;
+        if (active) {
+          setloading(false);
+          if (pending) {
+            pending = false;
+            void fetchTweets();
+          }
+        }
+      }
+    };
+    const refresh = () => { void fetchTweets(); };
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === "visible") refresh();
+    };
+    refresh();
+    window.addEventListener(FEED_UPDATED, refresh);
+    window.addEventListener("focus", refreshWhenVisible);
+    document.addEventListener("visibilitychange", refreshWhenVisible);
+    const timer = window.setInterval(refreshWhenVisible, 15000);
+    return () => {
+      active = false;
+      controller.abort();
+      window.clearInterval(timer);
+      window.removeEventListener(FEED_UPDATED, refresh);
+      window.removeEventListener("focus", refreshWhenVisible);
+      document.removeEventListener("visibilitychange", refreshWhenVisible);
+    };
   }, []);
-  const handlenewtweet = (newtweet: any) => {
-    setTweets((prev: any) => [newtweet, ...prev]);
-  };
 
   return (
     <div className="min-h-screen">
@@ -132,7 +166,6 @@ const Feed = () => {
           </TabsList>
         </Tabs>
       </div>
-      <TweetComposer onTweetPosted={handlenewtweet}/>
       <div className="divide-y divide-gray-800">
         {loading ? (
           <Card className="bg-black border-none">

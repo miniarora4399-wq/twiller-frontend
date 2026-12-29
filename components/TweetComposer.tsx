@@ -8,6 +8,7 @@ import { Image, Smile, Calendar, MapPin, BarChart3, Globe } from "lucide-react";
 import { Separator } from "./ui/separator";
 import axios from "axios";
 import axiosInstance from "@/lib/axiosInstance";
+import { refreshFeed } from "@/lib/feedEvents";
 import { like } from "firebase/firestore/pipelines";
 import { useLanguage } from "@/context/LanguageContext";
 import AudioTweet from "./AudioTweet";
@@ -47,6 +48,7 @@ const TweetComposer = ({ onTweetPosted, audioID, onAudioRemoved }: TweetComposer
       console.log("TWEET DATA:", tweetdata);
 
       const res = await axiosInstance.post('/post',tweetdata)
+      refreshFeed();
       //onTweetPosted(res.data)
       setContent("")
       setimageurl("")
@@ -110,6 +112,7 @@ const TweetComposer = ({ onTweetPosted, audioID, onAudioRemoved }: TweetComposer
         retweets: 0,
         audio: audioUrl
       });
+      refreshFeed();
 
       console.log("Calling notification", content);
 

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Bell, X } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { notifyTweet, useNotificationPreference } from "@/lib/notifications";
+import { refreshFeed } from "@/lib/feedEvents";
 import styles from "./NotificationListener.module.css";
 
 type TweetNotice = { id: string; content: string };
@@ -48,6 +49,7 @@ function NotificationStream({ userId }: { userId: string }) {
         if (!data || typeof data !== "object") return;
         const { id, content } = data as { id?: unknown; content?: unknown };
         if (typeof id !== "string" || typeof content !== "string") return;
+        refreshFeed();
         void notifyTweet(userId, id, content).then((claimed) => {
           if (claimed && active) {
             setNotices((previous) => [...previous.filter((item) => item.id !== id), { id, content }].slice(-3));
