@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import { Bell, X } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { notifyTweet, useNotificationPreference } from "@/lib/notifications";
-import { openTweet, refreshFeed } from "@/lib/feedEvents";
 import styles from "./NotificationListener.module.css";
 
 type TweetNotice = { id: string; content: string };
@@ -25,12 +24,10 @@ function Notice({ notice, dismiss }: { notice: TweetNotice; dismiss: () => void 
         if (!event.currentTarget.contains(event.relatedTarget)) setPaused(false);
       }}>
       <span className={styles.icon} aria-hidden="true"><Bell size={18} /></span>
-      <button type="button" className={styles.content} onClick={() => openTweet(notice.id)}
-        aria-label={`View tweet: ${notice.content}`}>
+      <div className={styles.content}>
         <strong>New Tweet</strong>
-        <span className={styles.body}>{notice.content}</span>
-        <span className={styles.viewLink}>View tweet</span>
-      </button>
+        <p>{notice.content}</p>
+      </div>
       <button type="button" className={styles.close} onClick={dismiss} aria-label="Dismiss notification">
         <X size={16} />
       </button>
@@ -51,7 +48,6 @@ function NotificationStream({ userId }: { userId: string }) {
         if (!data || typeof data !== "object") return;
         const { id, content } = data as { id?: unknown; content?: unknown };
         if (typeof id !== "string" || typeof content !== "string") return;
-        refreshFeed();
         void notifyTweet(userId, id, content).then((claimed) => {
           if (claimed && active) {
             setNotices((previous) => [...previous.filter((item) => item.id !== id), { id, content }].slice(-3));

@@ -3,9 +3,9 @@ import { Tabs, TabsList, TabsTrigger } from "./ui/tabs";
 import { Card, CardContent } from "./ui/card";
 import LoadingSpinner from "./loading-spinner";
 import TweetCard from "./TweetCard";
+import TweetComposer from "./TweetComposer";
 import axiosInstance from "@/lib/axiosInstance";
 import { useLanguage } from "@/context/LanguageContext";
-import { completeTweetOpen, FEED_UPDATED, getPendingTweet, OPEN_TWEET } from "@/lib/feedEvents";
 
 interface Tweet {
   id: string;
@@ -89,75 +89,24 @@ const tweets: Tweet[] = [
 const Feed = () => {
   const [tweets, setTweets] = useState<any>([]);
   const [loading, setloading] = useState(false);
-  const [targetTweet, setTargetTweet] = useState<string | null>(null);
   const { t } = useLanguage();
+  const fetchTweets = async () => {
+    try {
+      setloading(true);
+      const res = await axiosInstance.get("/post");
+      setTweets(res.data);
+    } catch (error) {
+      console.error(error);
+    } finally {
+      setloading(false);
+    }
+  };
   useEffect(() => {
-    let active = true;
-    let inFlight = false;
-    let pending = false;
-    let loaded = false;
-    const controller = new AbortController();
-    const fetchTweets = async () => {
-      if (!active) return;
-      if (inFlight) {
-        pending = true;
-        return;
-      }
-      inFlight = true;
-      if (!loaded) setloading(true);
-      try {
-        const res = await axiosInstance.get("/post", { signal: controller.signal });
-        if (active && Array.isArray(res.data)) {
-          setTweets(res.data);
-          loaded = true;
-        }
-      } catch (error) {
-        if (active) console.error("Unable to refresh feed", error);
-      } finally {
-        inFlight = false;
-        if (active) {
-          setloading(false);
-          if (pending) {
-            pending = false;
-            void fetchTweets();
-          }
-        }
-      }
-    };
-    const refresh = () => { void fetchTweets(); };
-    const onOpenTweet = () => {
-      setTargetTweet(getPendingTweet());
-      refresh();
-    };
-    const refreshWhenVisible = () => {
-      if (document.visibilityState === "visible") refresh();
-    };
-    refresh();
-    setTargetTweet(getPendingTweet());
-    window.addEventListener(OPEN_TWEET, onOpenTweet);
-    window.addEventListener(FEED_UPDATED, refresh);
-    window.addEventListener("focus", refreshWhenVisible);
-    document.addEventListener("visibilitychange", refreshWhenVisible);
-    const timer = window.setInterval(refreshWhenVisible, 15000);
-    return () => {
-      active = false;
-      controller.abort();
-      window.clearInterval(timer);
-      window.removeEventListener(FEED_UPDATED, refresh);
-      window.removeEventListener(OPEN_TWEET, onOpenTweet);
-      window.removeEventListener("focus", refreshWhenVisible);
-      document.removeEventListener("visibilitychange", refreshWhenVisible);
-    };
+    fetchTweets();
   }, []);
-  useEffect(() => {
-    if (!targetTweet || loading) return;
-    const card = document.getElementById(`tweet-${targetTweet}`);
-    if (!card) return;
-    card.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" });
-    card.focus({ preventScroll: true });
-    completeTweetOpen(targetTweet);
-    setTargetTweet(null);
-  }, [targetTweet, tweets, loading]);
+  const handlenewtweet = (newtweet: any) => {
+    setTweets((prev: any) => [newtweet, ...prev]);
+  };
 
   return (
     <div className="min-h-screen">
@@ -183,6 +132,7 @@ const Feed = () => {
           </TabsList>
         </Tabs>
       </div>
+      <TweetComposer onTweetPosted={handlenewtweet}/>
       <div className="divide-y divide-gray-800">
         {loading ? (
           <Card className="bg-black border-none">
@@ -194,11 +144,7 @@ const Feed = () => {
             </CardContent>
           </Card>
         ) : (
-          tweets.map((tweet: any) => (
-            <div key={tweet._id} id={`tweet-${tweet._id}`} tabIndex={-1} className="scroll-mt-20">
-              <TweetCard tweet={tweet} />
-            </div>
-          ))
+          tweets.map((tweet: any) => <TweetCard key={tweet._id} tweet={tweet} />)
         )}
         {tweets.map(
           (tweet: any) =>

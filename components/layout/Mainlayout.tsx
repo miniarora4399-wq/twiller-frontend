@@ -1,7 +1,6 @@
 "use client";
 import { useAuth } from "@/context/AuthContext";
-import React, { useEffect, useState } from "react";
-import { OPEN_TWEET } from "@/lib/feedEvents";
+import React, { useState } from "react";
 import LoadingSpinner from "../loading-spinner";
 import Sidebar from "@/components/layout/Sidebar";
 import RightSidebar from "./Rightsidebar";
@@ -13,11 +12,6 @@ const Mainlayout = ({ children }: any) => {
   const { user, isLoading } = useAuth();
   const [currentPage, setCurrentPage] = useState("home");
   const { t } = useLanguage();
-  useEffect(() => {
-    const goHome = () => setCurrentPage("home");
-    window.addEventListener(OPEN_TWEET, goHome);
-    return () => window.removeEventListener(OPEN_TWEET, goHome);
-  }, []);
 
 
   if (isLoading) {
