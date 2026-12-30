@@ -1,6 +1,6 @@
 "use client";
 import { useAuth } from "@/context/AuthContext";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import LoadingSpinner from "../loading-spinner";
 import Sidebar from "@/components/layout/Sidebar";
 import RightSidebar from "./Rightsidebar";
@@ -11,7 +11,17 @@ import { useLanguage } from "@/context/LanguageContext";
 const Mainlayout = ({ children }: any) => {
   const { user, isLoading } = useAuth();
   const [currentPage, setCurrentPage] = useState("home");
+  const [composeRequest, setComposeRequest] = useState(0);
   const { t } = useLanguage();
+
+  useEffect(() => {
+    if (!composeRequest || currentPage !== "home") return;
+    const frame = window.requestAnimationFrame(() => {
+      const input = document.querySelector<HTMLTextAreaElement>("[data-tweet-composer] textarea");
+      input?.focus();
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [composeRequest, currentPage]);
 
 
   if (isLoading) {
@@ -32,7 +42,10 @@ const Mainlayout = ({ children }: any) => {
   return (
     <div className="min-h-screen bg-black text-white flex justify-center">
       <div className="w-20 sm:w-24 md:w-64 border-r border-gray-800">
-        <Sidebar currentPage={currentPage} onNavigate={setCurrentPage} />
+        <Sidebar currentPage={currentPage} onNavigate={setCurrentPage} onCompose={() => {
+          setCurrentPage("home");
+          setComposeRequest(value => value + 1);
+        }} />
       </div>
       <main className="flex-1 max-w-2xl border-x border-gray-800">
         {currentPage ==="profile" ? <ProfilePage/> :children}

@@ -32,9 +32,10 @@ import { useLanguage } from '@/context/LanguageContext';
 interface SidebarProps {
   currentPage?: string;
   onNavigate?: (page: string) => void;
+  onCompose?: () => void;
 }
 
-export default function Sidebar({ currentPage = 'home', onNavigate }: SidebarProps) {
+export default function Sidebar({ currentPage = 'home', onNavigate, onCompose }: SidebarProps) {
   const { user, logout } = useAuth();
   const {t} = useLanguage();
 
@@ -86,7 +87,7 @@ export default function Sidebar({ currentPage = 'home', onNavigate }: SidebarPro
         </ul>
         
         <div className="mt-8 px-2">
-          <Button className="w-full bg-blue-500 hover:bg-blue-600 text-white font-bold py-3 rounded-full text-lg">
+          <Button type="button" onClick={onCompose} className="w-full bg-blue-500 hover:bg-blue-600 text-white font-bold py-3 rounded-full text-lg">
             {t("post") || "Post"}
           </Button>
         </div>

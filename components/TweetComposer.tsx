@@ -160,7 +160,7 @@ const TweetComposer = ({ onTweetPosted, audioID, onAudioRemoved }: TweetComposer
   },[]);
 
   return (
-    <Card className="bg-black border-gray-800 border-x-0 border-t-0 rounded-none">
+    <Card data-tweet-composer className="bg-black border-gray-800 border-x-0 border-t-0 rounded-none">
       <CardContent className="p-4">
         <VerifyEmailNotice />
         <div className="flex space-x-4">
