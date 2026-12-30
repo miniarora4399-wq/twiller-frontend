@@ -5,6 +5,8 @@ import {useState} from "react";
 import axiosInstance from "@/lib/axiosInstance";
 import VerifyEmailNotice from "./VerifyEmailNotice";
 import PaymentTimingDialog from "./PaymentTimingDialog";
+import { Feather, Layers, Gem, Crown } from "lucide-react";
+import styles from "./SubscriptionPlans.module.css";
 
 declare global {
     interface Window {
@@ -21,7 +23,7 @@ const plans = [
    {name:"Silver", price:300, limit: "5 tweets"},
    {name:"Gold", price:1000, limit: "Unlimited tweets"},
 ];
-const paymentWindowMessage = "Payments are only allowed between 10:00 AM and 11:00 AM IST.";
+const planIcons = { Free: Feather, Bronze: Layers, Silver: Gem, Gold: Crown };
 export default function SubscriptionPlans(){
     const [loading, setloading] = useState(false);
     const [message, setmessage] = useState("");
@@ -102,7 +104,6 @@ export default function SubscriptionPlans(){
              cutoffTimer = setTimeout(() => {
                 checkout.close?.();
                 setmessage("Payment window has closed.");
-                setTimingDialogOpen(true);
                 setloading(false);
              }, Math.max(0, deadline - Date.now()));
              checkout.open();
@@ -119,28 +120,30 @@ export default function SubscriptionPlans(){
     };
 
 return (
-    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-6">
+    <div className={styles.plans}>
       <PaymentTimingDialog open={timingDialogOpen} onClose={() => setTimingDialogOpen(false)} />
-      <div role="note" className="col-span-full rounded-xl border border-neutral-500 bg-neutral-900 p-4 text-white">
-        <p className="font-semibold">Payment timing</p>
-        <p className="mt-1 text-sm">{paymentWindowMessage}</p>
-      </div>
-      <div className="col-span-full"><VerifyEmailNotice /></div>
-      {plans.map((plan) => (
+      <div className={styles.full}><VerifyEmailNotice /></div>
+      {plans.map((plan) => {
+        const Icon = planIcons[plan.name as keyof typeof planIcons];
+        return (
         <div
           key={plan.name}
-          className="border rounded-xl p-5 shadow-sm"
+          className={styles.card}
+          data-plan={plan.name}
         >
-          <h2 className="text-xl font-bold">
+          <div className={styles.iconStage} aria-hidden="true">
+            <div className={styles.planIcon}><Icon size={27} strokeWidth={1.7} /></div>
+          </div>
+          <h2 className={styles.planTitle}>
             {plan.name} Plan
           </h2>
 
-          <p className="text-2xl my-3">
+          <p className={styles.price}>
             ₹{plan.price}
-            <span className="text-sm"> / month</span>
+            <span> / month</span>
           </p>
 
-          <p className="mb-4">
+          <p className={styles.limit}>
             Tweet limit: {plan.limit}
           </p>
 
@@ -148,7 +151,7 @@ return (
             type="button"
             disabled={loading}
             onClick={() => subscribe(plan.name)}
-            className="bg-blue-600 text-white px-4 py-2 rounded-lg disabled:opacity-50"
+            className={styles.choose}
           >
             {loading
               ? "Processing..."
@@ -157,10 +160,10 @@ return (
                 : `Choose ${plan.name}`}
           </button>
         </div>
-      ))}
+      );})}
 
       {message && (
-        <p className="col-span-full mt-3">
+        <p className={styles.full} role="status">
           {message}
         </p>
       )}
