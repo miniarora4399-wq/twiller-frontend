@@ -4,6 +4,7 @@ import React from "react";
 import {useState} from "react";
 import axiosInstance from "@/lib/axiosInstance";
 import VerifyEmailNotice from "./VerifyEmailNotice";
+import PaymentTimingDialog from "./PaymentTimingDialog";
 
 declare global {
     interface Window {
@@ -20,9 +21,11 @@ const plans = [
    {name:"Silver", price:300, limit: "5 tweets"},
    {name:"Gold", price:1000, limit: "Unlimited tweets"},
 ];
+const paymentWindowMessage = "Payments are only allowed between 10:00 AM and 11:00 AM IST.";
 export default function SubscriptionPlans(){
     const [loading, setloading] = useState(false);
     const [message, setmessage] = useState("");
+    const [timingDialogOpen, setTimingDialogOpen] = useState(false);
 
     const subscribe = async (plan:string) =>
     {
@@ -59,6 +62,7 @@ export default function SubscriptionPlans(){
 
                  if (Date.now() >= deadline) {
                     setmessage("Payment window has closed.");
+                    setTimingDialogOpen(true);
                     setloading(false);
                     return;
                  }
@@ -98,6 +102,7 @@ export default function SubscriptionPlans(){
              cutoffTimer = setTimeout(() => {
                 checkout.close?.();
                 setmessage("Payment window has closed.");
+                setTimingDialogOpen(true);
                 setloading(false);
              }, Math.max(0, deadline - Date.now()));
              checkout.open();
@@ -106,12 +111,20 @@ export default function SubscriptionPlans(){
               "Subscription error:", error.response?.data || error.message);
         
             setmessage(error.response?.data?.message || error.message || "Unable to start subscription");
+            if (error.response?.status === 400 && /10 AM to 11 AM IST/.test(error.response?.data?.message || "")) {
+                setTimingDialogOpen(true);
+            }
             setloading(false);
         }
     };
 
 return (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-6">
+      <PaymentTimingDialog open={timingDialogOpen} onClose={() => setTimingDialogOpen(false)} />
+      <div role="note" className="col-span-full rounded-xl border border-neutral-500 bg-neutral-900 p-4 text-white">
+        <p className="font-semibold">Payment timing</p>
+        <p className="mt-1 text-sm">{paymentWindowMessage}</p>
+      </div>
       <div className="col-span-full"><VerifyEmailNotice /></div>
       {plans.map((plan) => (
         <div
