@@ -24,6 +24,12 @@ const plans = [
    {name:"Gold", price:1000, limit: "Unlimited tweets"},
 ];
 const planIcons = { Free: Feather, Bronze: Layers, Silver: Gem, Gold: Crown };
+function isPaymentWindowOpen() {
+  const hour = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Kolkata", hour: "2-digit", hourCycle: "h23",
+  }).format(new Date());
+  return hour === "10";
+}
 export default function SubscriptionPlans(){
     const [loading, setloading] = useState(false);
     const [message, setmessage] = useState("");
@@ -36,8 +42,13 @@ export default function SubscriptionPlans(){
             return;
         }
 
-        setloading(true);
         setmessage("");
+        if (!isPaymentWindowOpen()) {
+            setTimingDialogOpen(true);
+            return;
+        }
+
+        setloading(true);
 
         try{
             // Check time and create Razorpay order on backend
