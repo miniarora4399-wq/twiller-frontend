@@ -197,3 +197,51 @@
   .card, .planIcon { animation: none; transition: none; }
   .card:hover, .card:focus-within, .choose:not(:disabled):hover { transform: none; }
 }
+
+/* Navy and champagne */
+.page {
+  color: #f7f1e6;
+  background: radial-gradient(ellipse at 50% 0%, #263c59 0%, #101d31 42%, #080f1c 85%);
+}
+
+.eyebrow { color: #e4c489; }
+.hero h1 { color: #fff5e2; }
+.hero > p:last-child, .price span { color: #b9c7d9; }
+
+.card {
+  border-color: #b7c9e236;
+  background: linear-gradient(150deg, #233650, #101c2e 75%);
+  box-shadow: 0 12px 28px #03091380, inset 0 1px 0 #ffffff15;
+}
+
+.card[data-plan="Gold"] {
+  border-color: #d7b477aa;
+  background: linear-gradient(150deg, #364258, #172237 75%);
+}
+
+.card:hover, .card:focus-within {
+  border-color: #e6c686b0;
+  box-shadow: 0 20px 36px #03091399, 0 0 22px #d8af681a;
+}
+
+.iconStage::after { background: #d9b87625; border-color: #e5c78b50; }
+.planIcon, .card[data-plan="Bronze"] .planIcon,
+.card[data-plan="Silver"] .planIcon, .card[data-plan="Gold"] .planIcon {
+  color: #382814;
+  border-color: #f5d99eaa;
+  background: linear-gradient(145deg, #ffe8b5, #bd8c43);
+  box-shadow: 0 5px 0 #85612f, 0 10px 20px #080f1c99, inset 0 1px 0 #fff1d1;
+}
+
+.planTitle { color: #fff4df; }
+.price { color: #f4d59b; }
+.limit { color: #c6d2e2; border-color: #b9cbe233; }
+.choose { color: #f9e4ba; border-color: #d5b57577; background: #d9b87615; }
+.choose:not(:disabled):hover { background: #d9b87632; }
+.card[data-plan="Gold"] .choose {
+  color: #30200d;
+  background: linear-gradient(110deg, #ffe5af, #d4a65e);
+  box-shadow: 0 3px 0 #876335;
+}
+.card[data-plan="Gold"] .choose:not(:disabled):hover { background: #ffe5af; }
+.choose:focus-visible { outline-color: #ffe5af; }
