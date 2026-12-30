@@ -236,12 +236,11 @@
 .planTitle { color: #fff4df; }
 .price { color: #f4d59b; }
 .limit { color: #c6d2e2; border-color: #b9cbe233; }
-.choose { color: #f9e4ba; border-color: #d5b57577; background: #d9b87615; }
-.choose:not(:disabled):hover { background: #d9b87632; }
-.card[data-plan="Gold"] .choose {
+.choose, .card[data-plan="Gold"] .choose {
   color: #30200d;
+  border-color: #e4c489;
   background: linear-gradient(110deg, #ffe5af, #d4a65e);
   box-shadow: 0 3px 0 #876335;
 }
-.card[data-plan="Gold"] .choose:not(:disabled):hover { background: #ffe5af; }
+.choose:not(:disabled):hover, .card[data-plan="Gold"] .choose:not(:disabled):hover { background: #ffe5af; }
 .choose:focus-visible { outline-color: #ffe5af; }
