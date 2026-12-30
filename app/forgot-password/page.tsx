@@ -91,7 +91,7 @@ export default function ForgotPassword() {
           onClick={() => { setChallenge(""); setResetToken(""); setCode(""); setPassword(""); setMessage(""); }}>
           Start over
         </button>}
-        <Link href="/login" className="mt-4 block text-blue-300 underline">Back to login</Link>
+        <Link href="/" className="mt-4 block text-blue-300 underline">Back to login</Link>
       </section>
     </main>
   );
