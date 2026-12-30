@@ -11,6 +11,7 @@ import axiosInstance from "@/lib/axiosInstance";
 import { like } from "firebase/firestore/pipelines";
 import { useLanguage } from "@/context/LanguageContext";
 import AudioTweet from "./AudioTweet";
+import VerifyEmailNotice from "./VerifyEmailNotice";
 
 
 type TweetComposerProps = {
@@ -61,7 +62,11 @@ const TweetComposer = ({ onTweetPosted, audioID, onAudioRemoved }: TweetComposer
       setContent("")
       setimageurl("")
     } catch (error) {
-      console.log(error)
+      if (axios.isAxiosError(error) && error.response?.data?.message) {
+        alert(error.response.data.message);
+      } else {
+        alert("Unable to post tweet. Please try again.");
+      }
     }finally{
       setIsLoading(false)
     }
@@ -157,6 +162,7 @@ const TweetComposer = ({ onTweetPosted, audioID, onAudioRemoved }: TweetComposer
   return (
     <Card className="bg-black border-gray-800 border-x-0 border-t-0 rounded-none">
       <CardContent className="p-4">
+        <VerifyEmailNotice />
         <div className="flex space-x-4">
           <Avatar className="h-12 w-12">
             <AvatarImage src={user.avatar} alt={user.displayName} />

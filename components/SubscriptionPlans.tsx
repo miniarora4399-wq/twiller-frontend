@@ -3,17 +3,13 @@
 import React from "react";
 import {useState} from "react";
 import axiosInstance from "@/lib/axiosInstance";
-import { resolve } from "path";
-import { rejects } from "assert";
-import { error } from "console";
-import { Key } from "lucide-react";
-import { handler } from "next/dist/build/templates/app-route";
-import { useLanguage } from "@/context/LanguageContext";
+import VerifyEmailNotice from "./VerifyEmailNotice";
 
 declare global {
     interface Window {
        Razorpay : new (options: any) =>{
         open: () => void;
+        close?: () => void;
        };
     }
 }
@@ -27,7 +23,6 @@ const plans = [
 export default function SubscriptionPlans(){
     const [loading, setloading] = useState(false);
     const [message, setmessage] = useState("");
-    const { t } = useLanguage();
 
     const subscribe = async (plan:string) =>
     {
@@ -47,7 +42,8 @@ export default function SubscriptionPlans(){
                 {plan}
             );
             
-            const {orderId,amount,currency,keyId} = orderRes.data;
+            const {orderId,amount,currency,keyId,cutoff,serverNow} = orderRes.data;
+            const deadline = Date.now() + Math.max(0, cutoff - serverNow);
 
             // Load Razorpay checkout script
             if(!window.Razorpay){
@@ -61,6 +57,12 @@ export default function SubscriptionPlans(){
                 });
             }
 
+                 if (Date.now() >= deadline) {
+                    setmessage("Payment window has closed.");
+                    setloading(false);
+                    return;
+                 }
+                 let cutoffTimer: ReturnType<typeof setTimeout>;
                  const checkout = new window.Razorpay({
                      key : keyId,
                 amount,
@@ -76,6 +78,7 @@ export default function SubscriptionPlans(){
 
                 }) =>
                     {
+                        clearTimeout(cutoffTimer);
                         try{
                             const verifyRes = await axiosInstance.post(
                                 "/subscription/verify-payment",
@@ -89,22 +92,27 @@ export default function SubscriptionPlans(){
                         }
                     },
                modal: {
-                  ondismiss: () => setloading(false),
+                  ondismiss: () => { clearTimeout(cutoffTimer); setloading(false); },
                },
              });
+             cutoffTimer = setTimeout(() => {
+                checkout.close?.();
+                setmessage("Payment window has closed.");
+                setloading(false);
+             }, Math.max(0, deadline - Date.now()));
              checkout.open();
         } catch(error:any){
             console.log(
               "Subscription error:", error.response?.data || error.message);
         
-            setmessage(error.response?.data?.message || "Unable to start subscription");
-            alert("Payments can only be made between 10 AM and 11 AM IST");
+            setmessage(error.response?.data?.message || error.message || "Unable to start subscription");
             setloading(false);
         }
     };
 
 return (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-6">
+      <div className="col-span-full"><VerifyEmailNotice /></div>
       {plans.map((plan) => (
         <div
           key={plan.name}
