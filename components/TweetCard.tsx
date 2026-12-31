@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import axiosInstance from "@/lib/axiosInstance";
+import TranslatedTweetText from "./TranslatedTweetText";
 
 export default function TweetCard({ tweet }: any) {
   const { user } = useAuth();
@@ -98,9 +99,7 @@ export default function TweetCard({ tweet }: any) {
               </div>
             </div>
 
-            <div className="text-white mb-3 leading-relaxed">
-              {tweetstate.content}
-            </div>
+            <TranslatedTweetText id={tweetstate._id} content={tweetstate.content || ""} />
 
             {tweetstate.image && (
               <div className="mb-3 rounded-2xl overflow-hidden">
