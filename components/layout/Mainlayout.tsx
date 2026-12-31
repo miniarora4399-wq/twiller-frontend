@@ -6,6 +6,7 @@ import Sidebar from "@/components/layout/Sidebar";
 import RightSidebar from "./Rightsidebar";
 import ProfilePage from "../ProfilePage";
 import { useLanguage } from "@/context/LanguageContext";
+import { TweetTranslationProvider, TweetTranslationPrompt } from "@/context/TweetTranslationContext";
 
 
 const Mainlayout = ({ children }: any) => {
@@ -40,6 +41,7 @@ const Mainlayout = ({ children }: any) => {
   }
 
   return (
+    <TweetTranslationProvider>
     <div className="min-h-screen bg-black text-white flex justify-center">
       <div className="w-20 sm:w-24 md:w-64 border-r border-gray-800">
         <Sidebar currentPage={currentPage} onNavigate={setCurrentPage} onCompose={() => {
@@ -48,6 +50,7 @@ const Mainlayout = ({ children }: any) => {
         }} />
       </div>
       <main className="flex-1 max-w-2xl border-x border-gray-800">
+        <TweetTranslationPrompt />
         {currentPage ==="profile" ? <ProfilePage/> :children}
       </main>
       <div className="hidden lg:block w-80 p-4">
@@ -55,6 +58,7 @@ const Mainlayout = ({ children }: any) => {
       </div>
       
     </div>
+    </TweetTranslationProvider>
   );
 
     

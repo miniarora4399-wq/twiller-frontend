@@ -1,50 +1,59 @@
-import { auth } from "@/context/firebase";
-import axiosInstance from "./axiosInstance";
+type Detector = { detect: (text: string) => Promise<{ detectedLanguage: string; confidence: number }[]> };
+type TranslatorSession = { translate: (text: string) => Promise<string> };
+type Pair = { sourceLanguage: string; targetLanguage: string };
+type BrowserAI = {
+  LanguageDetector?: {
+    availability: () => Promise<string>;
+    create: () => Promise<Detector>;
+  };
+  Translator?: {
+    availability: (pair: Pair) => Promise<string>;
+    create: (pair: Pair) => Promise<TranslatorSession>;
+  };
+};
 
-type Pending = { id: string; resolve: (text: string) => void; reject: () => void };
-const pending = new Map<string, Pending[]>();
-const cache = new Map<string, Promise<string>>();
-let timer: ReturnType<typeof setTimeout> | undefined;
-
-async function flush() {
-  timer = undefined;
-  const groups = [...pending];
-  pending.clear();
-  await Promise.all(groups.map(async ([language, entries]) => {
-    for (let start = 0; start < entries.length; start += 30) {
-      const batch = entries.slice(start, start + 30);
-      try {
-        const { data } = await axiosInstance.post("/tweets/translate", {
-          language, ids: batch.map(item => item.id),
-        });
-        batch.forEach(item => {
-          const text = data?.translations?.[item.id];
-          if (typeof text === "string") item.resolve(text);
-          else item.reject();
-        });
-      } catch {
-        batch.forEach(item => item.reject());
-      }
-    }
-  }));
+const languages = ["en", "es", "hi", "pt", "zh", "fr"];
+export function supportsBrowserTranslation() {
+  const ai = window as unknown as BrowserAI;
+  return Boolean(ai.LanguageDetector && ai.Translator);
 }
 
-export function translateTweet(id: string, content: string, language: string): Promise<string> {
-  const key = JSON.stringify([id, content, language]);
-  const existing = cache.get(key);
-  if (existing) return existing;
-  const promise = (async () => {
-    await auth.authStateReady();
-    if (!auth.currentUser) throw new Error("Sign in required");
-    return new Promise<string>((resolve, reject) => {
-      const entries = pending.get(language) || [];
-      entries.push({ id, resolve, reject: () => reject(new Error("Translation unavailable")) });
-      pending.set(language, entries);
-      if (!timer) timer = setTimeout(() => { void flush(); }, 30);
+export async function prepareTranslation(target: string, userAction: boolean) {
+  const ai = window as unknown as BrowserAI;
+  if (!ai.LanguageDetector || !ai.Translator) throw new Error("unsupported");
+  const detectorApi = ai.LanguageDetector;
+  const translatorApi = ai.Translator;
+  const pairs = languages.filter(source => source !== target)
+    .map(sourceLanguage => ({ sourceLanguage, targetLanguage: target }));
+  // Start downloads during the user's click when activation is required.
+  const detectorPromise = userAction ? detectorApi.create() :
+    detectorApi.availability().then(status => {
+      if (status !== "available") throw new Error("activation required");
+      return detectorApi.create();
     });
-  })();
-  if (cache.size >= 2000) cache.delete(cache.keys().next().value!);
-  cache.set(key, promise);
-  void promise.catch(() => { if (cache.get(key) === promise) cache.delete(key); });
-  return promise;
+  const sessionsPromise = Promise.all(pairs.map(async pair => {
+    try {
+      if (!userAction && await translatorApi.availability(pair) !== "available") return null;
+      return [pair.sourceLanguage, await translatorApi.create(pair)] as const;
+    } catch { return null; }
+  }));
+  const [detector, sessions] = await Promise.all([detectorPromise, sessionsPromise]);
+  const translators = new Map(sessions.filter((item): item is NonNullable<typeof item> => item !== null));
+  if (!translators.size) throw new Error("activation required");
+  const cache = new Map<string, Promise<string>>();
+  let queue: Promise<unknown> = Promise.resolve();
+  return (text: string): Promise<string> => {
+    const existing = cache.get(text);
+    if (existing) return existing;
+    const task = queue.then(async () => {
+      const results = await detector.detect(text);
+      const source = results[0]?.detectedLanguage?.split("-")[0];
+      if (!source || source === target || !translators.has(source)) return text;
+      return translators.get(source)!.translate(text);
+    }).catch(() => text);
+    queue = task;
+    if (cache.size >= 2000) cache.delete(cache.keys().next().value!);
+    cache.set(text, task);
+    return task;
+  };
 }
