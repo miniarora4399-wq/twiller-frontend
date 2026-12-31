@@ -25,6 +25,7 @@ export async function prepareTranslation(target: string, userAction: boolean,
   const translatorApi = ai.Translator;
   const sessions = new Map<string, Promise<TranslatorSession>>();
   const needed = new Set<string>();
+  let notifyDownloadNeeded = onDownloadNeeded;
   const pairFor = (sourceLanguage: string) => ({ sourceLanguage, targetLanguage: target });
   // Prepare the common English source during the click that grants activation.
   const detectorPromise = userAction ? detectorApi.create() :
@@ -51,7 +52,7 @@ export async function prepareTranslation(target: string, userAction: boolean,
       const availability = await translatorApi.availability(pair);
       if (availability === "unavailable") throw new Error("unavailable");
       if (availability !== "available") {
-        if (!needed.has(source)) { needed.add(source); onDownloadNeeded(); }
+        if (!needed.has(source)) { needed.add(source); notifyDownloadNeeded(); }
         throw new Error("activation required");
       }
       return translatorApi.create(pair);
@@ -79,6 +80,7 @@ export async function prepareTranslation(target: string, userAction: boolean,
   };
   return {
     translate,
+    setDownloadListener(listener: () => void) { notifyDownloadNeeded = listener; },
     // Called from a click so Chrome can authorize any additional downloads.
     async enableAdditional() {
       const sources = [...needed];
@@ -96,4 +98,22 @@ export async function prepareTranslation(target: string, userAction: boolean,
       if (needed.size) throw new Error("download failed");
     },
   };
+}
+
+type PreparedTranslation = Awaited<ReturnType<typeof prepareTranslation>>;
+const warmed = new Map<string, Promise<PreparedTranslation>>();
+
+// Start the selected model while the click still grants browser activation.
+export function warmTranslation(target: string) {
+  if (!supportsBrowserTranslation() ||
+      localStorage.getItem("browser-tweet-translation") !== "enabled") return;
+  const promise = prepareTranslation(target, true, () => {});
+  warmed.set(target, promise);
+  void promise.catch(() => { if (warmed.get(target) === promise) warmed.delete(target); });
+}
+
+export function takeWarmedTranslation(target: string) {
+  const promise = warmed.get(target);
+  warmed.delete(target);
+  return promise;
 }

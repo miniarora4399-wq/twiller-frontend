@@ -50,7 +50,7 @@ const Mainlayout = ({ children }: any) => {
         }} />
       </div>
       <main className="flex-1 max-w-2xl border-x border-gray-800">
-        <TweetTranslationPrompt />
+        {currentPage !== "profile" && <TweetTranslationPrompt />}
         {currentPage ==="profile" ? <ProfilePage/> :children}
       </main>
       <div className="hidden lg:block w-80 p-4">
