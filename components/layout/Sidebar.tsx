@@ -59,7 +59,7 @@ export default function Sidebar({ currentPage = 'home', onNavigate, onCompose }:
       <nav className="flex-1 px-2">
         <ul className="space-y-2">
           {navigation.map((item) => (
-            <li key={item.name}>
+            <li key={item.page}>
               <Button
                 variant="ghost"
                 className={`w-full justify-start text-xl py-6 px-4 rounded-full hover:bg-gray-900 ${

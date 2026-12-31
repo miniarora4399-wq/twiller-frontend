@@ -12,6 +12,21 @@ import { TranslationKey, translations } from "@/lib/translations";
 
 type Language = keyof typeof translations;
 
+const segmenter = typeof Intl !== "undefined" && "Segmenter" in Intl
+    ? new (Intl as unknown as { Segmenter: new (locale?: string, options?: { granularity: string }) => {
+        segment: (text: string) => Iterable<{ segment: string }>
+      } }).Segmenter(undefined, { granularity: "grapheme" })
+    : null;
+const segments = new Map<string, string[]>();
+function revealText(text: string, progress: number) {
+    let parts = segments.get(text);
+    if (!parts) {
+        parts = segmenter ? Array.from(segmenter.segment(text), part => part.segment) : Array.from(text);
+        segments.set(text, parts);
+    }
+    return parts.slice(0, Math.max(1, Math.ceil(parts.length * progress))).join("");
+}
+
 type LanguageContextType = {
     language : Language;
     setLanguage:(language : Language) => void;
@@ -29,6 +44,8 @@ export function LanguageProvider({
 }){
     const [language, setLanguageState] = useState<Language>("en");
     const [loaded, setLoaded] = useState(false);
+    const [transition, setTransition] = useState<{ id: number } | null>(null);
+    const [progress, setProgress] = useState(1);
 
     useEffect(() => {
         const saved = localStorage.getItem("language");
@@ -42,8 +59,35 @@ export function LanguageProvider({
 
     const setLanguage = (newLanguage : Language) => {
         localStorage.setItem("language", newLanguage);
+        if (newLanguage === language) return;
+        if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+            setProgress(0);
+            setTransition({ id: Date.now() });
+        } else {
+            setTransition(null);
+            setProgress(1);
+        }
         setLanguageState(newLanguage);
     };
+
+    useEffect(() => {
+        if (!transition) return;
+        let frame = 0;
+        let start: number | undefined;
+        let last = -1;
+        const tick = (time: number) => {
+            start ??= time;
+            const elapsed = Math.min(1, (time - start) / 750);
+            if (elapsed - last >= 0.035 || elapsed === 1) {
+                setProgress(elapsed);
+                last = elapsed;
+            }
+            if (elapsed < 1) frame = window.requestAnimationFrame(tick);
+            else setTransition(null);
+        };
+        frame = window.requestAnimationFrame(tick);
+        return () => window.cancelAnimationFrame(frame);
+    }, [transition]);
 
     const t = (key: TranslationKey) => {
         const currentTranslations = translations[language] as Partial<
@@ -53,7 +97,8 @@ export function LanguageProvider({
             Record<TranslationKey, string>
         >;
 
-        return currentTranslations[key] ?? fallbackTranslations[key] ?? key;
+        const value = currentTranslations[key] ?? fallbackTranslations[key] ?? key;
+        return transition ? revealText(value, progress) : value;
     };
 
     return(
