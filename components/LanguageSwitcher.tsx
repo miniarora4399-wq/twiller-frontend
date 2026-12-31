@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { useLanguage } from "@/context/LanguageContext";
 import { useAuth } from "@/context/AuthContext";
 import { readApiJson } from "@/lib/readApiJson";
+import { warmTranslation } from "@/lib/tweetTranslation";
+import { TweetTranslationPrompt } from "@/context/TweetTranslationContext";
 
 
 
@@ -45,6 +47,8 @@ export default function LanguageSwitcher() {
             setMessage("Please sign in before requesting an OTP.");
             return;
         }
+        // A click can authorize the local model download before OTP verification.
+        warmTranslation(selected);
         console.log("SEND OTP BUTTON CLICKED");
 
         setLoading(true);
@@ -130,6 +134,7 @@ export default function LanguageSwitcher() {
 
     return (
         <div className="flex flex-col gap-2">
+            <TweetTranslationPrompt />
             <label htmlFor="language-select">{t("language") || "Language" }</label>
             <select
                 id="language-select"

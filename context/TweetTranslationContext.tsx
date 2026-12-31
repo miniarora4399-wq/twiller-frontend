@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useLanguage } from "./LanguageContext";
-import { prepareTranslation, supportsBrowserTranslation } from "@/lib/tweetTranslation";
+import { prepareTranslation, supportsBrowserTranslation, takeWarmedTranslation } from "@/lib/tweetTranslation";
 
 type Translate = (text: string) => Promise<string>;
 type Status = "idle" | "loading" | "ready" | "unsupported" | "error";
@@ -26,10 +26,15 @@ export function TweetTranslationProvider({ children }: { children: ReactNode }) 
     if (!supportsBrowserTranslation()) { setStatus("unsupported"); return; }
     setStatus("idle");
     if (localStorage.getItem("browser-tweet-translation") !== "enabled") return;
-    void prepareTranslation(language, false, () => {
+    const onDownloadNeeded = () => {
       if (generation.current === current) setAdditional(true);
-    }).then(session => {
+    };
+    const warm = takeWarmedTranslation(language);
+    const sessionPromise = warm || prepareTranslation(language, false, onDownloadNeeded);
+    if (warm) setStatus("loading");
+    void sessionPromise.then(session => {
       if (generation.current === current) {
+        session.setDownloadListener(onDownloadNeeded);
         prepared.current = session;
         setTranslate(() => session.translate);
         setStatus("ready");
