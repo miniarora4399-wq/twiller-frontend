@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useLanguage } from "@/context/LanguageContext";
 import { useAuth } from "@/context/AuthContext";
+import { readApiJson } from "@/lib/readApiJson";
 
 
 
@@ -64,7 +65,7 @@ export default function LanguageSwitcher() {
                 console.log("AFTER FETCH:", response.status);
                 console.log("FETCH RESPONSE:", response);
                 
-                const data = await response.json();
+                const data = await readApiJson(response);
         
                 console.log("ERROR MESSAGE:", data.message);
                 console.log("FULL RESPONSE:", JSON.stringify(data));
@@ -74,7 +75,7 @@ export default function LanguageSwitcher() {
                 }
 
                 setOtpSent(true);
-                setMessage(data.message);
+                setMessage(data.message || "OTP sent.");
         } catch (error) {
             setMessage(error instanceof Error ? error.message : "Something went wrong");
         } finally {
@@ -107,7 +108,7 @@ export default function LanguageSwitcher() {
                 }),
             });
             
-            const data = await response.json();
+            const data = await readApiJson(response);
             console.log("Response status:", response.status);
             console.log("Response data:", JSON.stringify(data, null, 2));
 
