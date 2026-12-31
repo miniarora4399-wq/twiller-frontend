@@ -14,31 +14,55 @@ export function TweetTranslationProvider({ children }: { children: ReactNode }) 
   const { language } = useLanguage();
   const [translate, setTranslate] = useState<Translate | null>(null);
   const [status, setStatus] = useState<Status>("idle");
+  const [additional, setAdditional] = useState(false);
+  const prepared = useRef<Awaited<ReturnType<typeof prepareTranslation>> | null>(null);
   const generation = useRef(0);
 
   useEffect(() => {
     const current = ++generation.current;
     setTranslate(null);
+    prepared.current = null;
+    setAdditional(false);
     if (!supportsBrowserTranslation()) { setStatus("unsupported"); return; }
     setStatus("idle");
     if (localStorage.getItem("browser-tweet-translation") !== "enabled") return;
-    void prepareTranslation(language, false).then(fn => {
-      if (generation.current === current) { setTranslate(() => fn); setStatus("ready"); }
+    void prepareTranslation(language, false, () => {
+      if (generation.current === current) setAdditional(true);
+    }).then(session => {
+      if (generation.current === current) {
+        prepared.current = session;
+        setTranslate(() => session.translate);
+        setStatus("ready");
+      }
     }).catch(() => { if (generation.current === current) setStatus("idle"); });
     return () => { generation.current++; };
   }, [language]);
 
   const enable = () => {
+    if (prepared.current && additional) {
+      const session = prepared.current;
+      setStatus("loading");
+      void session.enableAdditional().then(() => {
+        if (prepared.current !== session) return;
+        setAdditional(false);
+        setTranslate(() => (text: string) => session.translate(text));
+        setStatus("ready");
+      }).catch(() => { if (prepared.current === session) setStatus("error"); });
+      return;
+    }
     const current = ++generation.current;
     setStatus("loading");
-    void prepareTranslation(language, true).then(fn => {
+    void prepareTranslation(language, true, () => {
+      if (generation.current === current) setAdditional(true);
+    }).then(session => {
       if (generation.current !== current) return;
       localStorage.setItem("browser-tweet-translation", "enabled");
-      setTranslate(() => fn);
+      prepared.current = session;
+      setTranslate(() => session.translate);
       setStatus("ready");
     }).catch(() => { if (generation.current === current) setStatus("error"); });
   };
-  return <Context.Provider value={{ translate, status, enable }}>{children}</Context.Provider>;
+  return <Context.Provider value={{ translate, status: status === "ready" && additional ? "idle" : status, enable }}>{children}</Context.Provider>;
 }
 
 export const useTweetTranslation = () => useContext(Context);
