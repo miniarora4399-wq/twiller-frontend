@@ -1,6 +1,7 @@
 "use client";
 
 import {useEffect, useState} from "react";
+import { sessionRequest } from "@/lib/loginSession";
 
 type LoginRecord = {
     _id : string;
@@ -33,17 +34,8 @@ export default function ProfileLoginHistory({userId} : Props){
                 setLoading(true);
                 setError("");
 
-                const response = await fetch(
-                    `/api/backend/login-history/${encodeURIComponent(userId)}`,
-                    { signal: controller.signal, credentials: "include" }
-                );
-
-                if (!response.ok) {
-                    throw new Error("Failed to load login history.");
-                }
-
-                const records: LoginRecord[] = await response.json();
-                setHistory(records);
+                const response = await sessionRequest(`/login-history/${encodeURIComponent(userId)}`, {}, "get");
+                if (!controller.signal.aborted) setHistory(response.data as LoginRecord[]);
             } catch (err) {
                 if (!controller.signal.aborted) {
                     setError(err instanceof Error ? err.message : "Failed to load login history.");

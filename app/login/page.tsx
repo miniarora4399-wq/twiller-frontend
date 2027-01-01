@@ -1,146 +1,46 @@
 "use client";
 
-import { auth } from "@/context/firebase";
-import axiosInstance from "@/lib/axiosInstance";
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useAuth } from "@/context/AuthContext";
-import { useRouter } from "next/navigation";
-import { GoogleAuthProvider, signInWithPopup } from "firebase/auth";
+import { sessionRequest } from "@/lib/loginSession";
 
 export default function LoginPage() {
   const [otp, setOtp] = useState("");
-  const [otpMessage, setOtpMessage] = useState("");
-  const [showLoginOTP, setShowLoginOTP] = useState(false);
-  const [isVerifying, setIsVerifying] = useState(false);
-  const router = useRouter();
-  const { setUser, completePendingLogin } = useAuth();
-
-
-  const handleOtpSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-
-    if (isVerifying) return;
-    setIsVerifying(true);
-
+  const [message, setMessage] = useState("");
+  const [loading, setLoading] = useState(false);
+  const { setUser, logout } = useAuth();
+  async function verify(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (loading) return;
+    setLoading(true);
     try {
-      const rawPendingGoogleUser = localStorage.getItem("pendingGoogleUser");
-      const pendingGoogleUser = rawPendingGoogleUser
-        ? (JSON.parse(rawPendingGoogleUser) as { email?: string } | null)
-        : null;
-
-      console.log("FIREBASE USER:", auth.currentUser);
-      console.log("PENDING EMAIL:", sessionStorage.getItem("pendingGoogleEmail"));
-      console.log("PENDING GOOGLE USER:", rawPendingGoogleUser);
-      console.log("VERIFY BUTTON CLICKED");
-
-      const email =
-        pendingGoogleUser?.email ||
-        auth.currentUser?.email ||
-        sessionStorage.getItem("pendingGoogleEmail");
-
-      if (!email) {
-        setOtpMessage("Google email not found. Please log in again.");
-        return;
-      }
-
-      const response = await axiosInstance.post("/verify-login-history-otp", {
-        email,
-        otp,
-      });
-
-      console.log("OTP VERIFY API RESPONSE:", response.data);
-
-      if (!response.data.success) {
-        setOtpMessage(response.data.message || "OTP verification failed.");
-        return;
-      }
-
-      const userResponse = await axiosInstance.get("/loggedinuser", {
-        params: { email },
-      });
-
-      const userData = userResponse.data;
-      console.log("USER DATA:", userData);
-
-      if (!userData || !userData._id) {
-        setOtpMessage("Failed to retrieve user data.");
-        return;
-      }
-
-      setUser(userData);
-      completePendingLogin();
-      localStorage.setItem("twitter-user", JSON.stringify(userData));
-      localStorage.setItem("isLoggedIn", "true");
-
-      // Save login history
-      try{
-          await axiosInstance.post("/save-login-history", {
-          userId: userData._id,
-      });
-    }catch(error){
-            console.error("LOGIN HISTORY ERROR:",error);
-    }
-    
-    localStorage.removeItem("pendingGoogleUser");
-    sessionStorage.removeItem("pendingGoogleEmail");
-    
-      setShowLoginOTP(false);
-      setOtp("");
-      setOtpMessage("Login successful! Redirecting...");
-      console.log("OTP VERIFIED - SETTING USER:", userData);
-
+      const { data } = await sessionRequest("/auth/login-verify", { otp });
+      if (!data.user?._id) throw new Error("Login could not be completed.");
+      setUser(data.user);
+      localStorage.setItem("twitter-user", JSON.stringify(data.user));
+      sessionStorage.removeItem("pendingLoginOtp");
       window.location.replace("/");
     } catch (error) {
-      const otpError = error as {
-        response?: { status?: number; data?: { message?: string; error?: string } };
-        message?: string;
-      };
-
-      console.log("OTP ERROR STATUS:", otpError.response?.status);
-      console.log("OTP ERROR DATA:", otpError.response?.data);
-      console.log("LOGIN ERROR:", error);
-
-      setOtpMessage(
-        otpError.response?.data?.message ||
-          otpError.response?.data?.error ||
-          otpError.message ||
-          "OTP verification failed."
-      );
-    } finally {
-      setIsVerifying(false);
-    }
-  };
-
+      const e = error as { response?: { data?: { message?: string } }; message?: string };
+      setMessage(e.response?.data?.message || e.message || "Verification failed.");
+    } finally { setLoading(false); }
+  }
   return (
     <div className="min-h-screen flex items-center justify-center bg-black">
-      <div className="bg-white p-8 rounded-xl w-80">
-       
-          <form onSubmit={handleOtpSubmit}>
-            <h1 className="text-2xl font-bold mb-4 text-black">
-              Email OTP Verification
-            </h1>
-
-            <input
-              type="text"
-              placeholder="Enter OTP"
-              value={otp}
-              onChange={(e) => setOtp(e.target.value)}
-              className="border p-3 w-full text-black mb-4"
-            />
-
-            <button
-              type="submit"
-              disabled={isVerifying}
-              className="bg-blue-500 text-white p-3 w-full rounded hover:bg-blue-600"
-            >
-              {isVerifying ? "Verifying..." : "Verify OTP"}
-            </button>
-
-            <p className="text-black mt-3">{otpMessage}</p>
-          </form>
-      </div>
+      <form onSubmit={verify} className="bg-white p-8 rounded-xl w-80">
+        <h1 className="text-2xl font-bold mb-4 text-black">Email OTP Verification</h1>
+        <input type="text" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}"
+          required maxLength={6} placeholder="Enter OTP" value={otp}
+          onChange={e => setOtp(e.target.value.replace(/\D/g, ""))}
+          className="border p-3 w-full text-black mb-4" />
+        <button disabled={loading} className="bg-blue-500 text-white p-3 w-full rounded">
+          {loading ? "Verifying..." : "Verify OTP"}
+        </button>
+        <p role="status" className="text-black mt-3">{message}</p>
+        <button type="button" className="text-blue-700 mt-2" onClick={async () => {
+          await logout(); window.location.replace("/");
+        }}>Back to login</button>
+      </form>
     </div>
   );
 }
-   
-
