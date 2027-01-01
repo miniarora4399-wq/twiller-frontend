@@ -226,13 +226,6 @@ return (
              {t("loginHistory") || "Login History"}
           </Button>
         </div>
-            {showLoginHistory && (
-                 <div id="profile-login-history" className={historyStyles.stage}>
-                   <div className={historyStyles.panel}>
-                    <ProfileLoginHistory userId={String(user?._id || "")}/>
-                   </div>
-                 </div>
-            )}
         </div>
 
       {/* Profile Info */}
@@ -281,6 +274,13 @@ return (
           </div>
         </div>
       </div>
+      {showLoginHistory && (
+        <div id="profile-login-history" className={historyStyles.stage}>
+          <div className={historyStyles.panel}>
+            <ProfileLoginHistory userId={String(user?._id || "")}/>
+          </div>
+        </div>
+      )}
       <div className="flex items-center justify-between p-4 border rounded-lg">
 
     {/*Multi Language */}
