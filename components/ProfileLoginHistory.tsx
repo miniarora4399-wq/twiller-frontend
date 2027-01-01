@@ -2,6 +2,7 @@
 
 import {useEffect, useState} from "react";
 import { sessionRequest } from "@/lib/loginSession";
+import styles from "./LoginHistoryAnimation.module.css";
 
 type LoginRecord = {
     _id : string;
@@ -56,10 +57,17 @@ export default function ProfileLoginHistory({userId} : Props){
 
     return (
     <section className="w-full space-y-4">
-      <h2 className="text-xl font-bold">Login History</h2>
-      <p className="text-sm text-gray-500">
-        View the browsers and devices used to access your account.
-      </p>
+      <div className={styles.heading}>
+        <div className={styles.orb} aria-hidden="true">
+          <div className={styles.sphere} />
+          <div className={styles.ring} />
+          <div className={`${styles.ring} ${styles.secondRing}`} />
+        </div>
+        <div>
+          <h2 className="text-xl font-bold">Login History</h2>
+          <p className="text-sm">View the browsers and devices used to access your account.</p>
+        </div>
+      </div>
 
       <div className="overflow-x-auto rounded-xl border">
         <table className="w-full min-w-[700px] text-left text-sm">
