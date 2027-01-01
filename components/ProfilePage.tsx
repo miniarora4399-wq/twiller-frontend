@@ -23,6 +23,7 @@ import LanguageSwitcher from "./LanguageSwitcher";
 import { useLanguage } from "@/context/LanguageContext";
 import { on } from "events";
 import ProfileLoginHistory from "./ProfileLoginHistory";
+import historyStyles from "./LoginHistoryAnimation.module.css";
 import NotificationToggle from "./NotificationToggle";
 import {User,Clock} from "lucide-react"
 
@@ -217,15 +218,19 @@ return (
           <Button
             variant="outline"
             className="border-gray-600 text-white bg-gray-950 font-semibold rounded-full px-6"
-            onClick={() => setShowLoginHistory(!showLoginHistory)}
+            aria-expanded={showLoginHistory}
+            aria-controls="profile-login-history"
+            onClick={() => setShowLoginHistory(value => !value)}
           >
           <Clock className="w-4 h-4 mr-2" />
              {t("loginHistory") || "Login History"}
           </Button>
         </div>
             {showLoginHistory && (
-                 <div className="mt-4">
+                 <div id="profile-login-history" className={historyStyles.stage}>
+                   <div className={historyStyles.panel}>
                     <ProfileLoginHistory userId={String(user?._id || "")}/>
+                   </div>
                  </div>
             )}
         </div>
