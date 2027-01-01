@@ -90,9 +90,9 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login' }: Au
       });
       setError({});
   }  
-    catch(error)
+    catch(error: any)
    {
-     setError({ general: 'Authentication failed. Please try again.' });
+      setError({ general: error.response?.data?.message || error.message || 'Authentication failed. Please try again.' });
    }
   };
 

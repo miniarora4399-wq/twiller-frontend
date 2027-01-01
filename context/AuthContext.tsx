@@ -1,444 +1,137 @@
 "use client";
 
-import 
-{
-  createUserWithEmailAndPassword,
-  GoogleAuthProvider,
-  onAuthStateChanged,
-  signInWithEmailAndPassword,
-  signInWithPopup,
-  signOut,
-  type User as FirebaseUser,
-} from "firebase/auth";
-import React, { createContext, useContext, useState, useEffect, useRef } from "react";
-import { auth } from "./firebase";
-import axiosInstance from "../lib/axiosInstance";
-import axios from "axios";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode, type Dispatch, type SetStateAction } from "react";
+import { createUserWithEmailAndPassword, GoogleAuthProvider, onAuthStateChanged, signInWithEmailAndPassword,
+  signInWithPopup, signOut, type User as FirebaseUser } from "firebase/auth";
 import { useRouter } from "next/navigation";
+import { auth } from "./firebase";
+import axiosInstance from "@/lib/axiosInstance";
+import { sessionRequest } from "@/lib/loginSession";
 
 interface User {
-  _id: string;
-  username: string;
-  displayName: string;
-  avatar: string;
-  bio?: string;
-  joinedDate: string;
-  email: string;
-  website: string;
-  location: string;
+  _id: string; username: string; displayName: string; avatar: string; bio?: string;
+  joinedDate: string; email: string; website: string; location: string;
 }
-
-interface AuthContextType {
-  user: User | null;
-  setUser: React.Dispatch<React.SetStateAction<User | null>>;
+type Profile = Pick<User, "displayName" | "bio" | "location" | "website" | "avatar">;
+type AuthContextType = {
+  user: User | null; setUser: Dispatch<SetStateAction<User | null>>;
   login: (email: string, password: string) => Promise<void>;
-  signup: (
-    email: string,
-    password: string,
-    username: string,
-    displayName: string
-  ) => Promise<void>;
-  updateProfile: (profileData: {
-    displayName: string;
-    bio: string;
-    location: string;
-    website: string;
-    avatar: string;
-  }) => Promise<void>;
-  logout: () => void;
-  isLoading: boolean;
-  googleSignIn: () => void;
+  signup: (email: string, password: string, username: string, displayName: string) => Promise<void>;
+  updateProfile: (profile: Profile) => Promise<void>;
+  logout: () => Promise<void>; isLoading: boolean; googleSignIn: () => Promise<void>;
   completePendingLogin: () => void;
-}
-
-
-
-const AuthContext = createContext<AuthContextType | undefined>(undefined);
-
-export const useAuth = () => {
-  const context = useContext(AuthContext);
-
-  if (context === undefined) {
-    throw new Error("useAuth must be used within an AuthProvider");
-  }
-  return context;
 };
+const AuthContext = createContext<AuthContextType | undefined>(undefined);
+export function useAuth() {
+  const context = useContext(AuthContext);
+  if (!context) throw new Error("useAuth must be used within an AuthProvider");
+  return context;
+}
+const defaultAvatar = "https://images.pexels.com/photos/1139743/pexels-photo-1139743.jpeg?auto=compress&cs=tinysrgb&w=400";
 
-export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
-  children,
-}) => {
-  const [user, setUser] = useState<User | null>(() => {
-    if (typeof window !== "undefined") {
-      const savedUser = localStorage.getItem("twitter-user");
-      return savedUser ? JSON.parse(savedUser) : null;
-    }
-    return null;
-  });
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [pendingGoogleUser, setPendingGoogleUser] = useState<FirebaseUser | null>(null);
-  const [showLoginOTP, setShowLoginOTP] = useState(false);
-  const [otp, setOtp] = useState("");
-  const [otpMessage, setOtpMessage] = useState("");
-  const otpPendingRef = useRef(false);
+  const inProgress = useRef(false);
   const router = useRouter();
-  
-  const isChromeBrowser = () => {
-    return (
-      typeof window !== "undefined" &&
-      /Chrome/.test(navigator.userAgent) &&
-      /Google Inc/.test(navigator.vendor) && 
-      !/OPR|Edge/.test(navigator.userAgent)
-    );
+  const saveUser = (account: User) => {
+    setUser(account);
+    localStorage.setItem("twitter-user", JSON.stringify(account));
+    sessionStorage.removeItem("pendingLoginOtp");
   };
-
 
   useEffect(() => {
-    // Check for existing session
-    const unsubcribe = onAuthStateChanged(auth, async (firebaseUser) => {
-      
-      console.log("AUTH STATE CHANGED:", firebaseUser?.email);
-      console.log("AUTH LISTENER RUNNING");
-      console.log("OTP PENDING VALUE:", otpPendingRef.current);
-
-      if (otpPendingRef.current) {
-         console.log("OTP pending - skipping Twiller login");
-         return;
-        }
-
-        console.log("AUTH LISTENER - SETTING USER");
-
-      if (firebaseUser?.email) {
-        try {
-             const res = await axiosInstance.get("/loggedinuser", {
-             params: { email: firebaseUser.email },
-          });
-
-          // if (res.data) {
-          //   setUser(res.data);
-          //   localStorage.setItem("twitter-user", JSON.stringify(res.data));
-          // }
-        } catch (err) {
-          console.log("Failed to fetch user:", err);
-        }
-      } else {
+    let active = true;
+    const unsubscribe = onAuthStateChanged(auth, async firebaseUser => {
+      if (inProgress.current) return;
+      if (!firebaseUser) {
         setUser(null);
         localStorage.removeItem("twitter-user");
+        if (active) setIsLoading(false);
+        return;
       }
-      setIsLoading(false);
+      try {
+        const response = await sessionRequest("/auth/session", {}, "get");
+        if (active && !inProgress.current) saveUser(response.data.user);
+      } catch {
+        if (active && !inProgress.current) {
+          setUser(null);
+          localStorage.removeItem("twitter-user");
+          // Keep the Firebase identity while an email challenge is pending.
+          if (!sessionStorage.getItem("pendingLoginOtp")) await signOut(auth);
+        }
+      } finally {
+        if (active && !inProgress.current) setIsLoading(false);
+      }
     });
-    return () => unsubcribe();
+    return () => { active = false; unsubscribe(); };
   }, []);
 
-  const login = async (email: string, password: string) => {
-    setIsLoading(true);
-    // Mock authentication - in real app, this would call an API
-    const usercred = await signInWithEmailAndPassword(auth, email, password);
-    const firebaseuser = usercred.user;
-    const res = await axiosInstance.get("/loggedinuser", {
-      params: { email: firebaseuser.email },
-    });
-    if (res.data) {
-      setUser(res.data);
-      localStorage.setItem("twitter-user", JSON.stringify(res.data));
-    }
-    // const mockUser: User = {
-    //   id: '1',
-    //   username: 'johndoe',
-    //   displayName: 'John Doe',
-    //   avatar: 'https://images.pexels.com/photos/220453/pexels-photo-220453.jpeg?auto=compress&cs=tinysrgb&w=400',
-    //   bio: 'Software developer passionate about building great products',
-    //   joinedDate: 'April 2024'
-    // };
-    setIsLoading(false);
-  };
-
-  const signup = async (
-    email: string,
-    password: string,
-    username: string,
-    displayName: string
-  ) => {
-    setIsLoading(true);
-    // Mock authentication - in real app, this would call an API
-   
-    const usercred = await createUserWithEmailAndPassword(auth, email, password);
-    
-    const user = usercred.user;
-    const newuser: any = {
-      username,
-      displayName,
-      avatar: user.photoURL || "https://images.pexels.com/photos/1139743/pexels-photo-1139743.jpeg?auto=compress&cs=tinysrgb&w=400",
-      email: user.email,
-    };
-    const res = await axiosInstance.post("/register", newuser);
-    if (res.data) {
-      setUser(res.data);
-      localStorage.setItem("twitter-user", JSON.stringify(res.data));
-    }
-    // const mockUser: User = {
-    //   id: '1',
-    //   username,
-    //   displayName,
-    //   avatar: 'https://images.pexels.com/photos/1139743/pexels-photo-1139743.jpeg?auto=compress&cs=tinysrgb&w=400',
-    //   bio: '',
-    //   joinedDate: new Date().toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
-    // };
-    setIsLoading(false);
-  };
-
-  const logout = async () => {
-    otpPendingRef.current = false;
-    setUser(null);
-    await signOut(auth);
-    localStorage.removeItem("twitter-user");
-  };
-
-  const updateProfile = async (profileData: {
-    displayName: string;
-    bio: string;
-    location: string;
-    website: string;
-    avatar: string;
-  }) => {
-    if (!user) return;
-
-    setIsLoading(true);
-    // Mock API call - in real app, this would call an API
-    await new Promise((resolve) => setTimeout(resolve, 1000));
-
-    const updatedUser: User = {
-      ...user,
-      ...profileData,
-    };
-    const res = await axiosInstance.patch(
-      `/userupdate/${user.email}`,
-      updatedUser
-    );
-    if (res.data) {
-      setUser(updatedUser);
-      localStorage.setItem("twitter-user", JSON.stringify(updatedUser));
-    }
-
-    setIsLoading(false);
-  };
-  const googleSignIn = async () => {
-    setIsLoading(true);
-    
-
-    try {
-      const googleauthprovider = new GoogleAuthProvider();
-      
-      if(isChromeBrowser()){
-           otpPendingRef.current = true;
-           console.log("OTP PENDING SET TO TRUE");
-        }
-
-
-      const result = await signInWithPopup(auth, googleauthprovider);
-      const firebaseuser = result.user;
-
-      console.log("Google user:", firebaseuser);
-      console.log("Google email:", firebaseuser.email);
-      console.log("Google name:", firebaseuser.displayName);
-      console.log("Google Sign-In response:", result);
-      
-      console.log("STEP 1: Google login completed");
-
-      const token = await result.user.getIdToken();
-
-      console.log("STEP 2: Firebase token received");
-
-      if (!firebaseuser?.email) {
-        throw new Error("No email found in Google account");
-      }
-
-      console.log("BROWSER:", navigator.userAgent);
-      console.log("IS CHROME:", isChromeBrowser());
-      console.log("BEFORE OTP SEND");
-      console.log("OTP SENT - STOPPING LOGIN");
-
-      if (isChromeBrowser()) {
-        otpPendingRef.current = true;
-           console.log("BEFORE OTP SEND - NOT CHROME");
-        const otpResponse = await axiosInstance.post("/send-login-history-otp", {
-          email: firebaseuser.email,
-        });
-
-        console.log("OTP API RESPONSE:", otpResponse.data);
-        console.log("OTP SENT TO EMAIL:");
-
-        setPendingGoogleUser(result.user);
-        setShowLoginOTP(true);
-        setOtpMessage("OTP sent to your registered email.");
-        sessionStorage.setItem("pendingGoogleEmail", result.user.email || "");
-
-        console.log("OTP SENT SUCCESSFULLY");
-        console.log("STOPPING GOOGLE LOGIN");
-        console.log("OTP SENT - NAVIGATING TO OTP PAGE");
-        console.log("SAVED EMAIL:", sessionStorage.getItem("pendingGoogleEmail"));
-
-        
-        router.push("/login");
-        console.log("RETURNING BEFORE NORMAL LOGIN");
-        return; 
-      }
-
-      let userData;
-     
-      try {
-        const res = await axiosInstance.get("/loggedinuser", {
-          params: { email: firebaseuser.email },
-        });
-
-        console.log("Backend status:", res.status);
-        console.log("Backend data:", res.data);
-        console.log("Backend data type:", typeof res.data);
-        userData = res.data;
-
-        console.log("LOGIN HISTORY API CALL STARTED");
-        console.log("LOGIN USER:",userData);
-        console.log("USER ID:",userData._id);
-        
-        try{
-            const historyRes = await axiosInstance.post("/save-login-history",{
-            userId: userData._id,
-        });
-
-        console.log("LOGIN HISTORY SAVED SUCCESSFULLY:", historyRes.data);
-      }catch(error){
-        console.error("LOGIN HISTORY SAVE ERROR:",error);
-      }
-      setUser(userData);
-
-        if(!userData || !userData._id){
-          console.log("User not found in backend");
-        }
-
-      } catch (err: any) {
-        const newuser: any = {
-          username: firebaseuser.email.split("@")[0],
-          displayName: firebaseuser.displayName || "User",
-          avatar: firebaseuser.photoURL || "https://images.pexels.com/photos/1139743/pexels-photo-1139743.jpeg?auto=compress&cs=tinysrgb&w=400",
-          email: firebaseuser.email,
-        };
-
-        const registerRes = await axiosInstance.post("/register", newuser);
-        userData = registerRes.data;
-      }
-
-      if (userData) {
-        setUser(userData);
-        localStorage.setItem("twitter-user", JSON.stringify(userData));
-        router.push("/");
-      } else {
-        throw new Error("Login/Register failed: No user data returned");
-      }
-    }
-    catch (error: any) {
-      otpPendingRef.current = false;
-      console.error("Google Sign-In Error:", error);
-      alert(error.response?.data?.message || error.message || "Login failed");
-    } finally {
-      setIsLoading(false);
-    }
-    
-
-  };
-  
-  const handleOtpSubmit = async (e: React.FormEvent) => {
-    e.preventDefault(); 
-
-    console.log("FIREBASE USER:", auth.currentUser);
-    console.log("PENDING EMAIL:", sessionStorage.getItem("pendingGoogleEmail"));
-    console.log("PENDING GOOGLE USER:", pendingGoogleUser);
-    
-    const email = pendingGoogleUser?.email || 
-                  auth.currentUser?.email ||
-                  sessionStorage.getItem("pendingGoogleEmail");
-    
-    console.log("FINAL EMAIL:", email);
-
-    if (!email) {
-      console.log("EMAIL NOT FOUND - STOPPING");
-      setOtpMessage("Google login session expired. Please log in again.");
+  async function startSession() {
+    const { data } = await sessionRequest("/auth/login-session");
+    if (data.otpRequired) {
+      setUser(null);
+      localStorage.removeItem("twitter-user");
+      sessionStorage.setItem("pendingLoginOtp", "true");
+      router.push("/login");
       return;
     }
-
-    console.log("SENDING VERIFY API REQUEST");
-
+    if (!data.user?._id) throw new Error("Unable to start login session.");
+    saveUser(data.user);
+    router.push("/");
+  }
+  async function runLogin(action: () => Promise<void>) {
+    inProgress.current = true;
+    setIsLoading(true);
+    try { await action(); }
+    catch (error) {
+      sessionStorage.removeItem("pendingLoginOtp");
+      await signOut(auth);
+      setUser(null);
+      localStorage.removeItem("twitter-user");
+      throw error;
+    } finally { inProgress.current = false; setIsLoading(false); }
+  }
+  const login = (email: string, password: string) => runLogin(async () => {
+    await signInWithEmailAndPassword(auth, email, password);
+    await startSession();
+  });
+  const signup = (email: string, password: string, username: string, displayName: string) => runLogin(async () => {
+    const { user: firebaseUser } = await createUserWithEmailAndPassword(auth, email, password);
+    await sessionRequest("/auth/register", { username, displayName,
+      avatar: firebaseUser.photoURL || defaultAvatar });
+    await startSession();
+  });
+  const googleSignIn = async () => {
     try {
-      const response = await axiosInstance.post("/verify-login-history-otp", {
-        email,
-        otp,
-      }); 
-
-      console.log("OTP VERIFY API RESPONSE:", response.data);
-
-      if (response.data.success) {
-
-         console.log("1. OTP VERIFIED");
-         console.log("2. CALLING USER API");
-
-        setOtpMessage("OTP verified successfully. Logging in...");
- 
-        const userResponse = await axiosInstance.get("/loggedinuser", {
-          params: { email },
+      await runLogin(async () => {
+        const { user: firebaseUser } = await signInWithPopup(auth, new GoogleAuthProvider());
+        if (!firebaseUser.email) throw new Error("Email is required.");
+        await sessionRequest("/auth/register", {
+          username: firebaseUser.email.split("@")[0], displayName: firebaseUser.displayName || "User",
+          avatar: firebaseUser.photoURL || defaultAvatar,
         });
-
-         console.log("2. USER API RESPONSE:", userResponse.data);
-         console.log("3. USER API STATUS:", userResponse.status);
-         console.log("4. USER API DATA:", userResponse.data);
-        
-         const userData = userResponse.data;
-
-        if (!userData || !userData._id) {
-          throw new Error("Unable to load user information");
-        }
-        
-        console.log("3. USER DATA FOUND");
-
-        setUser(userData);
-
-        console.log("4. SET USER COMPLETED");
-
-        localStorage.setItem("twitter-user", JSON.stringify(userData));
-        setShowLoginOTP(false);
-        setPendingGoogleUser(null);
-        setOtp("");
-        sessionStorage.removeItem("pendingGoogleEmail");
-
-        console.log("5. NAVIGATING TO HOME");
-
-        router.push("/");
-      }else {
-        setOtpMessage(response.data.message || "Invalid OTP. Please try again.");
-      }
-    } catch (error: any) {
-      console.log("CATCH BLOCK REACHED");
-      console.log("STATUS:", error.response?.status);
-      console.log("BACKEND ERROR:", error.response?.data);
-      console.log("REQUEST DATA:", error.config?.data);
-      console.error("OTP Verification Error:", error);
-      setOtpMessage(error.response?.data?.message || "OTP verification failed. Please try again.");
+        await startSession();
+      });
+    } catch (error) {
+      const e = error as { response?: { data?: { message?: string } }; message?: string };
+      alert(e.response?.data?.message || e.message || "Login failed.");
     }
   };
-
-
-  return (
-    <AuthContext.Provider
-      value={{
-        user,
-        setUser,
-        login,
-        signup,
-        updateProfile,
-        logout,
-        isLoading,
-        googleSignIn,
-        completePendingLogin: () => { otpPendingRef.current = false; },
-      }}
-    >
-      {children}
-    </AuthContext.Provider>
-  );
-};
+  const logout = async () => {
+    try { await axiosInstance.post("/auth/logout"); } finally {
+      setUser(null);
+      localStorage.removeItem("twitter-user");
+      sessionStorage.removeItem("pendingLoginOtp");
+      await signOut(auth);
+    }
+  };
+  const updateProfile = async (profile: Profile) => {
+    if (!user) return;
+    const updated = { ...user, ...profile };
+    const response = await axiosInstance.patch(`/userupdate/${user.email}`, updated);
+    if (response.data) saveUser(updated);
+  };
+  return <AuthContext.Provider value={{ user, setUser, login, signup, updateProfile, logout, isLoading,
+    googleSignIn, completePendingLogin: () => {} }}>{children}</AuthContext.Provider>;
+}
